@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ระบบตัดสต็อก | QR Scanner</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0f12;
+  --bg2: #161a20;
+  --bg3: #1e2329;
+  --surface: #252b34;
+  --surface2: #2d3441;
+  --border: rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.14);
+  --text: #f0f2f5;
+  --text2: #8b95a4;
+  --text3: #5a6474;
+  --accent: #3b82f6;
+  --accent-dim: rgba(59,130,246,0.15);
+  --green: #22c55e;
+  --green-dim: rgba(34,197,94,0.12);
+  --red: #ef4444;
+  --red-dim: rgba(239,68,68,0.12);
+  --amber: #f59e0b;
+  --amber-dim: rgba(245,158,11,0.12);
+  --radius: 14px;
+  --radius-sm: 8px;
+  font-size: 16px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: 'IBM Plex Sans Thai', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: rgba(13,15,18,0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 0.5px solid var(--border);
+  padding: env(safe-area-inset-top, 0px) 0 0;
+}
+.topbar-inner {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px;
+}
+.topbar-title { font-size: 15px; font-weight: 600; letter-spacing: 0.01em; }
+.topbar-sub { font-size: 11px; color: var(--text2); margin-top: 1px; }
+.conn-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--text3); transition: background 0.3s;
+}
+.conn-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+/* ── TABS ── */
+.tabs {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--bg2);
+  border-bottom: 0.5px solid var(--border);
+  position: fixed; top: calc(62px + env(safe-area-inset-top, 0px)); left: 0; right: 0; z-index: 99;
+}
+.tab {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 10px 4px; font-size: 10px; color: var(--text3);
+  border: none; background: none; cursor: pointer;
+  transition: color 0.15s; border-bottom: 2px solid transparent;
+  font-family: inherit; font-weight: 500;
+}
+.tab svg { width: 20px; height: 20px; stroke-width: 1.8; }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ── MAIN ── */
+.main {
+  padding-top: calc(62px + 52px + env(safe-area-inset-top, 0px) + 16px);
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  padding-left: 16px; padding-right: 16px;
+}
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ── CARDS ── */
+.card {
+  background: var(--bg2);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.card-label {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
+  color: var(--text3); text-transform: uppercase; margin-bottom: 12px;
+}
+
+/* ── FORM ── */
+.field { margin-bottom: 12px; }
+.field label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 5px; }
+.field input, .field select, .field textarea {
+  width: 100%; font-size: 15px; padding: 11px 13px;
+  background: var(--bg3); border: 0.5px solid var(--border2);
+  border-radius: var(--radius-sm); color: var(--text);
+  font-family: inherit; outline: none;
+  transition: border-color 0.15s;
+  -webkit-appearance: none; appearance: none;
+}
+.field input:focus, .field select:focus { border-color: var(--accent); }
+.field select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b95a4' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+
+/* ── COUNTER ── */
+.counter {
+  background: var(--accent-dim);
+  border: 0.5px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 20px; text-align: center;
+  margin-bottom: 12px;
+}
+.counter-num {
+  font-size: 56px; font-weight: 600; color: var(--accent);
+  line-height: 1; font-family: 'IBM Plex Mono', monospace;
+  transition: transform 0.1s;
+}
+.counter-num.bump { transform: scale(1.15); }
+.counter-sub { font-size: 12px; color: var(--text2); margin-top: 6px; }
+
+/* ── SCAN BUTTON ── */
+.scan-btn {
+  width: 100%; padding: 18px;
+  background: var(--surface);
+  border: 1.5px dashed var(--border2);
+  border-radius: var(--radius);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  cursor: pointer; transition: all 0.15s;
+  font-family: inherit; color: var(--text2);
+  margin-bottom: 12px;
+}
+.scan-btn:hover, .scan-btn:active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+.scan-btn svg { width: 36px; height: 36px; stroke-width: 1.5; }
+.scan-btn span { font-size: 14px; font-weight: 500; }
+.scan-btn small { font-size: 11px; opacity: 0.7; }
+
+/* ── CAMERA ── */
+.camera-wrap {
+  display: none; position: relative;
+  background: #000; border-radius: var(--radius);
+  overflow: hidden; margin-bottom: 12px;
+  aspect-ratio: 1;
+}
+.camera-wrap.active { display: block; }
+#qr-reader { width: 100% !important; border: none !important; }
+#qr-reader video { border-radius: var(--radius) !important; }
+#qr-reader img { display: none !important; }
+.camera-overlay {
+  position: absolute; inset: 0; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.scan-frame {
+  width: 60%; aspect-ratio: 1;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,0.45);
+}
+.scan-frame::before, .scan-frame::after {
+  content: ''; position: absolute;
+  width: 20px; height: 20px;
+  border-color: var(--accent); border-style: solid;
+}
+.close-cam {
+  position: absolute; top: 10px; right: 10px;
+  width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(0,0,0,0.6);
+  border: none; color: #fff; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; z-index: 10;
+}
+
+/* ── SCANNED LIST ── */
+.scanned-list {
+  max-height: 160px; overflow-y: auto;
+  background: var(--bg3);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 12px;
+}
+.scanned-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 0.5px solid var(--border);
+  animation: slideIn 0.2s ease;
+}
+.scanned-item:last-child { border-bottom: none; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+.sn { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--text); }
+.st { font-size: 11px; color: var(--text3); }
+.dup-tag {
+  font-size: 10px; padding: 2px 6px; border-radius: 4px;
+  background: var(--amber-dim); color: var(--amber); margin-left: 6px;
+}
+
+/* ── BUTTONS ── */
+.btn {
+  width: 100%; padding: 14px;
+  border-radius: var(--radius-sm); border: none;
+  font-size: 15px; font-weight: 600; font-family: inherit;
+  cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-bottom: 8px;
+}
+.btn:disabled { opacity: 0.35; pointer-events: none; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:active { background: #2563eb; }
+.btn-green { background: var(--green); color: #fff; }
+.btn-green:active { background: #16a34a; }
+.btn-ghost { background: var(--surface); color: var(--text2); border: 0.5px solid var(--border2); }
+.btn-ghost:active { background: var(--surface2); }
+.btn-red { background: var(--red); color: #fff; }
+
+/* ── ALERTS ── */
+.alert {
+  padding: 11px 13px; border-radius: var(--radius-sm);
+  font-size: 13px; margin-bottom: 10px;
+  display: flex; align-items: flex-start; gap: 8px;
+  animation: fadeIn 0.2s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.alert-info { background: var(--accent-dim); color: #93c5fd; }
+.alert-success { background: var(--green-dim); color: #86efac; }
+.alert-warn { background: var(--amber-dim); color: var(--amber); }
+.alert-danger { background: var(--red-dim); color: #fca5a5; }
+.alert svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+
+/* ── STAT GRID ── */
+.stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.stat { background: var(--bg3); border-radius: var(--radius-sm); padding: 12px; text-align: center; }
+.stat-val { font-size: 24px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; }
+.stat-key { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+/* ── HISTORY ── */
+.history-item {
+  padding: 12px 0; border-bottom: 0.5px solid var(--border);
+}
+.history-item:last-child { border-bottom: none; }
+.hi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.hi-badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 4px; }
+.badge-recv { background: var(--green-dim); color: var(--green); }
+.badge-with { background: var(--red-dim); color: var(--red); }
+.hi-qty { font-size: 13px; color: var(--text2); }
+.hi-name { font-size: 14px; font-weight: 500; margin-bottom: 2px; }
+.hi-meta { font-size: 12px; color: var(--text3); }
+
+/* ── SETUP ── */
+.setup-step { display: flex; gap: 12px; padding: 12px 0; border-bottom: 0.5px solid var(--border); }
+.setup-step:last-child { border-bottom: none; }
+.step-num {
+  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+  background: var(--accent); color: #fff;
+  font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.step-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.step-desc { font-size: 12px; color: var(--text2); line-height: 1.5; }
+
+.code-box {
+  background: var(--bg); border: 0.5px solid var(--border2);
+  border-radius: var(--radius-sm); padding: 10px 12px;
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+  color: var(--text2); word-break: break-all; white-space: pre-wrap;
+  margin: 6px 0; max-height: 80px; overflow-y: auto;
+}
+
+/* ── TOAST ── */
+#toast {
+  position: fixed; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  left: 50%; transform: translateX(-50%) translateY(80px);
+  background: var(--surface2); border: 0.5px solid var(--border2);
+  border-radius: 100px; padding: 10px 20px;
+  font-size: 13px; font-weight: 500; white-space: nowrap;
+  transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  z-index: 999; pointer-events: none;
+}
+#toast.show { transform: translateX(-50%) translateY(0); }
+#toast.green { border-color: var(--green); color: var(--green); }
+#toast.red { border-color: var(--red); color: var(--red); }
+
+/* ── EMPTY ── */
+.empty { text-align: center; padding: 2rem 1rem; color: var(--text3); font-size: 13px; }
+.empty svg { width: 40px; height: 40px; margin: 0 auto 8px; display: block; opacity: 0.3; }
+
+/* ── PRODUCT OPTION DISPLAY ── */
+.product-badge {
+  display: inline-block; font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; padding: 3px 7px; border-radius: 4px;
+  background: var(--accent-dim); color: var(--accent); margin-right: 6px;
+}
+
+/* ── CONFIRM MODAL ── */
+.modal-bg {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+  z-index: 200; align-items: flex-end;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  width: 100%; background: var(--bg2);
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-top: 0.5px solid var(--border2);
+}
+.modal-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.modal-sub { font-size: 13px; color: var(--text2); margin-bottom: 16px; }
+.modal-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
+.modal-row:last-of-type { border-bottom: none; }
+.modal-row span { color: var(--text2); }
+.modal-row strong { text-align: right; max-width: 55%; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <div class="topbar-title">ระบบตัดสต็อก</div>
+      <div class="topbar-sub" id="conn-label">ยังไม่ได้ตั้งค่า Google Sheets</div>
+    </div>
+    <div class="conn-dot" id="conn-dot"></div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('withdraw')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    เบิกออก
+  </button>
+  <button class="tab" onclick="switchTab('receive')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    รับเข้า
+  </button>
+  <button class="tab" onclick="switchTab('history')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    ประวัติ
+  </button>
+  <button class="tab" onclick="switchTab('setup')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+    ตั้งค่า
+  </button>
+</div>
+
+<div class="main">
+
+<!-- ════════════════ WITHDRAW ════════════════ -->
+<div id="panel-withdraw" class="panel active">
+
+  <div class="card">
+    <div class="card-label">ข้อมูลผู้เบิก</div>
+    <div class="field">
+      <label>แผนกที่เบิก <span style="color:var(--red)">*</span></label>
+      <input type="text" id="w-dept" placeholder="เช่น ฝ่ายผลิต, ซ่อมบำรุง">
+    </div>
+    <div class="field">
+      <label>ชื่อผู้เบิก <span style="color:var(--red)">*</span></label>
+      <input type="text" id="w-person" placeholder="ชื่อ-นามสกุล">
+    </div>
+    <div class="field">
+      <label>สินค้าที่ต้องการเบิก <span style="color:var(--red)">*</span></label>
+      <select id="w-product">
+        <option value="">— เลือกสินค้า —</option>
+        <option value="ITEM-0001">ITEM-0001 | COUPLING L070 LOVEJOY</option>
+        <option value="ITEM-0002">ITEM-0002 | MMSG4-20L J30 เฟืองเฉียง</option>
+        <option value="ITEM-0003">ITEM-0003 | PULLEY 20-8M-30 RSB SIT</option>
+        <option value="ITEM-0004">ITEM-0004 | PULLEY PHP 30-5M-25RSB SKF</option>
+        <option value="ITEM-0005">ITEM-0005 | เฟือง 10 ฟัน 20 ฟัน</option>
+        <option value="ITEM-0006">ITEM-0006 | เฟือง เกียร์ ม้วนแผ่น K.เชื่อม (1)</option>
+        <option value="ITEM-0007">ITEM-0007 | เฟือง เกียร์ ม้วนแผ่น K.เชื่อม (2)</option>
+        <option value="ITEM-0008">ITEM-0008 | เฟือง เครื่องไลน์แกลลอน</option>
+        <option value="ITEM-0009">ITEM-0009 | เฟือง เฉียง 30T M2.5</option>
+        <option value="ITEM-0010">ITEM-0010 | เฟือง ดอกจอก M2.5 S20</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>จุดประสงค์การใช้งาน</label>
+      <input type="text" id="w-purpose" placeholder="เช่น ซ่อมเครื่องจักร #5">
+    </div>
+  </div>
+
+  <div class="counter" id="w-counter">
+    <div class="counter-num" id="w-count">0</div>
+    <div class="counter-sub">ชิ้นที่สแกนแล้ว — สแกน QR ทีละชิ้น</div>
+  </div>
+
+  <!-- camera -->
+  <div class="camera-wrap" id="w-cam-wrap">
+    <div id="w-qr-reader"></div>
+    <div class="camera-overlay"><div class="scan-frame"></div></div>
+    <button class="close-cam" onclick="stopCamera('withdraw')">✕</button>
+  </div>
+
+  <button class="scan-btn" id="w-scan-btn" onclick="startCamera('withdraw')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3m0 4h4v-4m-7 4h3"/></svg>
+    <span>เปิดกล้องสแกน QR Code</span>
+    <small>กล้องจะขอ permission ครั้งแรก</small>
+  </button>
+
+  <div id="w-list-wrap" style="display:none">
+    <div class="card-label" style="font-size:11px; margin-bottom:6px">Serial ที่สแกนแล้ว</div>
+    <div class="scanned-list" id="w-list"></div>
+  </div>
+
+  <div id="w-dup" style="display:none" class="alert alert-warn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+    <span id="w-dup-msg"></span>
+  </div>
+
+  <button class="btn btn-green" id="w-confirm" onclick="openConfirm('withdraw')" disabled>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+    ยืนยันเบิกออก · <span id="w-btn-count">0</span> ชิ้น
+  </button>
+  <button class="btn btn-ghost" onclick="resetMode('withdraw')">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    ล้างข้อมูล
+  </button>
+  <div id="w-result"></div>
+</div>
+
+<!-- ════════════════ RECEIVE ════════════════ -->
+<div id="panel-receive" class="panel">
+
+  <div class="card">
+    <div class="card-label">ข้อมูลการนำเข้า</div>
+    <div class="field">
+      <label>สินค้า <span style="color:var(--red)">*</span></label>
+      <select id="r-product">
+        <option value="">— เลือกสินค้า —</option>
+        <option value="ITEM-0001">ITEM-0001 | COUPLING L070 LOVEJOY</option>
+        <option value="ITEM-0002">ITEM-0002 | MMSG4-20L J30 เฟืองเฉียง</option>
+        <option value="ITEM-0003">ITEM-0003 | PULLEY 20-8M-30 RSB SIT</option>
+        <option value="ITEM-0004">ITEM-0004 | PULLEY PHP 30-5M-25RSB SKF</option>
+        <option value="ITEM-0005">ITEM-0005 | เฟือง 10 ฟัน 20 ฟัน</option>
+        <option value="ITEM-0006">ITEM-0006 | เฟือง เกียร์ ม้วนแผ่น K.เชื่อม (1)</option>
+        <option value="ITEM-0007">ITEM-0007 | เฟือง เกียร์ ม้วนแผ่น K.เชื่อม (2)</option>
+        <option value="ITEM-0008">ITEM-0008 | เฟือง เครื่องไลน์แกลลอน</option>
+        <option value="ITEM-0009">ITEM-0009 | เฟือง เฉียง 30T M2.5</option>
+        <option value="ITEM-0010">ITEM-0010 | เฟือง ดอกจอก M2.5 S20</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>ผู้ขาย / Supplier <span style="color:var(--red)">*</span></label>
+      <input type="text" id="r-supplier" placeholder="ชื่อบริษัทหรือผู้ขาย">
+    </div>
+    <div class="field">
+      <label>ราคาต่อหน่วย (บาท)</label>
+      <input type="number" id="r-price" placeholder="0.00" min="0" step="0.01" oninput="updateReceiveStats()">
+    </div>
+  </div>
+
+  <div class="counter">
+    <div class="counter-num" id="r-count">0</div>
+    <div class="counter-sub">ชิ้นที่สแกนแล้ว</div>
+  </div>
+
+  <!-- camera -->
+  <div class="camera-wrap" id="r-cam-wrap">
+    <div id="r-qr-reader"></div>
+    <div class="camera-overlay"><div class="scan-frame"></div></div>
+    <button class="close-cam" onclick="stopCamera('receive')">✕</button>
+  </div>
+
+  <button class="scan-btn" id="r-scan-btn" onclick="startCamera('receive')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3m0 4h4v-4m-7 4h3"/></svg>
+    <span>เปิดกล้องสแกน QR Code</span>
+    <small>กล้องจะขอ permission ครั้งแรก</small>
+  </button>
+
+  <div id="r-list-wrap" style="display:none">
+    <div class="card-label" style="font-size:11px; margin-bottom:6px">Serial ที่สแกนแล้ว</div>
+    <div class="scanned-list" id="r-list"></div>
+  </div>
+
+  <div class="stat-row" id="r-stats" style="display:none">
+    <div class="stat">
+      <div class="stat-val" id="r-stat-qty" style="color:var(--accent)">0</div>
+      <div class="stat-key">ชิ้น</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="r-stat-total" style="color:var(--green); font-size:18px">฿0</div>
+      <div class="stat-key">มูลค่ารวม</div>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" id="r-confirm" onclick="openConfirm('receive')" disabled>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+    ยืนยันนำเข้า · <span id="r-btn-count">0</span> ชิ้น
+  </button>
+  <button class="btn btn-ghost" onclick="resetMode('receive')">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    ล้างข้อมูล
+  </button>
+  <div id="r-result"></div>
+</div>
+
+<!-- ════════════════ HISTORY ════════════════ -->
+<div id="panel-history" class="panel">
+  <div class="card">
+    <div class="card-label">ประวัติล่าสุด (50 รายการ)</div>
+    <div id="history-list"></div>
+  </div>
+  <button class="btn btn-ghost" onclick="if(confirm('ลบประวัติทั้งหมด?')){localStorage.removeItem('stockHistory');history_data=[];renderHistory();}">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+    ล้างประวัติ
+  </button>
+</div>
+
+<!-- ════════════════ SETUP ════════════════ -->
+<div id="panel-setup" class="panel">
+
+  <div class="card">
+    <div class="card-label">Google Apps Script URL</div>
+    <div class="field">
+      <label>วาง URL ที่ได้จากการ Deploy</label>
+      <input type="url" id="gas-url" placeholder="https://script.google.com/macros/s/.../exec" oninput="saveUrl()">
+    </div>
+    <div class="alert alert-info" style="margin-bottom:0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span>ข้อมูลจะถูกส่งไป Google Sheets อัตโนมัติทุกครั้งที่กดยืนยัน</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-label" style="margin-bottom:16px">วิธี Setup (ทำครั้งเดียว)</div>
+
+    <div class="setup-step">
+      <div class="step-num">1</div>
+      <div>
+        <div class="step-title">สร้าง Google Sheets ใหม่</div>
+        <div class="step-desc">ตั้งชื่อ sheet แรกว่า <strong>รับเข้า</strong> และสร้าง sheet สองชื่อ <strong>เบิกออก</strong> (ระบบสร้างให้อัตโนมัติถ้าไม่มี)</div>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">2</div>
+      <div>
+        <div class="step-title">เปิด Extensions → Apps Script</div>
+        <div class="step-desc">ลบ code เดิมออกทั้งหมด แล้วกด "คัดลอก Code" ด้านล่าง → วางแทน → กด Save (Ctrl+S)</div>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">3</div>
+      <div>
+        <div class="step-title">Deploy → New Deployment</div>
+        <div class="step-desc">
+          Select type: <strong>Web App</strong><br>
+          Execute as: <strong>Me</strong><br>
+          Who has access: <strong>Anyone</strong><br>
+          → กด Deploy → Copy URL → วางที่ด้านบน
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="copyCode()" style="margin-top:8px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+      คัดลอก Apps Script Code
+    </button>
+    <div id="copy-ok" class="alert alert-success" style="display:none; margin-top:6px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg>
+      คัดลอกแล้ว! ไปวางใน Apps Script แล้ว Deploy
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">ทดสอบการเชื่อมต่อ</div>
+    <button class="btn btn-ghost" onclick="testConn()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 110 10.72M2 12h18"/></svg>
+      ทดสอบ Connection
+    </button>
+    <div id="test-result"></div>
+  </div>
+
+  <div class="card" style="background:var(--bg3)">
+    <div class="card-label">เพิ่มสินค้าใหม่</div>
+    <div class="alert alert-info">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span>ตอนนี้ระบบมีสินค้า 10 รายการ หากต้องการเพิ่มสินค้าใหม่ แจ้งผู้ดูแลระบบให้อัปเดตไฟล์ HTML บรรทัด option ในแต่ละ select</span>
+    </div>
+  </div>
+</div>
+
+</div><!-- end main -->
+
+<!-- ════════ CONFIRM MODAL ════════ -->
+<div class="modal-bg" id="modal-bg" onclick="closeModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title" id="modal-title">ยืนยันการเบิกออก</div>
+    <div class="modal-sub" id="modal-sub">กรุณาตรวจสอบข้อมูลก่อนยืนยัน</div>
+    <div id="modal-body"></div>
+    <div style="height:14px"></div>
+    <button class="btn" id="modal-confirm-btn" onclick="doConfirm()">ยืนยัน</button>
+    <button class="btn btn-ghost" onclick="closeModal()">ยกเลิก</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ── PRODUCTS MAP ──────────────────────────────────────────────
+const PRODUCTS = {
+  'ITEM-0001': 'COUPLING L070 LOVEJOY',
+  'ITEM-0002': 'MMSG4-20L J30 เฟืองเฉียง',
+  'ITEM-0003': 'PULLEY 20-8M-30 RSB SIT',
+  'ITEM-0004': 'PULLEY PHP 30-5M-25RSB SKF',
+  'ITEM-0005': 'เฟือง 10 ฟัน 20 ฟัน',
+  'ITEM-0006': 'เฟือง เกียร์ ม้วนแผ่น K.เชื่อม (1)',
+  'ITEM-0007': 'เฟือง เกียร์ ม้วนแผ่น K.เชื่อม (2)',
+  'ITEM-0008': 'เฟือง เครื่องไลน์แกลลอน',
+  'ITEM-0009': 'เฟือง เฉียง 30T M2.5',
+  'ITEM-0010': 'เฟือง ดอกจอก M2.5 S20',
+};
+
+// ── STATE ─────────────────────────────────────────────────────
+let wScans = [], rScans = [];
+let history_data = JSON.parse(localStorage.getItem('stockHistory') || '[]');
+let pendingMode = null;
+let scanners = {};
+
+// ── INIT ──────────────────────────────────────────────────────
+(function init() {
+  const url = localStorage.getItem('gasUrl') || '';
+  if (url) {
+    document.getElementById('gas-url').value = url;
+    document.getElementById('conn-label').textContent = 'เชื่อมต่อ Google Sheets';
+    document.getElementById('conn-dot').classList.add('connected');
+  }
+})();
+
+// ── TABS ──────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  const order = ['withdraw','receive','history','setup'];
+  document.querySelectorAll('.tab')[order.indexOf(name)].classList.add('active');
+  if (name === 'history') renderHistory();
+}
+
+// ── QR CAMERA ────────────────────────────────────────────────
+function startCamera(mode) {
+  const camWrap = document.getElementById(mode === 'withdraw' ? 'w-cam-wrap' : 'r-cam-wrap');
+  const readerId = mode === 'withdraw' ? 'w-qr-reader' : 'r-qr-reader';
+  const scanBtnEl = document.getElementById(mode === 'withdraw' ? 'w-scan-btn' : 'r-scan-btn');
+
+  if (scanners[mode]) { stopCamera(mode); return; }
+
+  camWrap.classList.add('active');
+  scanBtnEl.style.display = 'none';
+
+  const html5QrCode = new Html5Qrcode(readerId);
+  scanners[mode] = html5QrCode;
+
+  html5QrCode.start(
+    { facingMode: 'environment' },
+    { fps: 15, qrbox: { width: 220, height: 220 }, aspectRatio: 1.0 },
+    (decodedText) => {
+      handleScan(mode, decodedText.trim());
+      // brief pause to avoid duplicate rapid scan
+      html5QrCode.pause();
+      setTimeout(() => { try { html5QrCode.resume(); } catch(e){} }, 1200);
+    },
+    () => {}
+  ).catch(err => {
+    camWrap.classList.remove('active');
+    scanBtnEl.style.display = '';
+    scanners[mode] = null;
+    showToast('ไม่สามารถเปิดกล้องได้: ' + err, 'red');
+  });
+}
+
+function stopCamera(mode) {
+  const camWrap = document.getElementById(mode === 'withdraw' ? 'w-cam-wrap' : 'r-cam-wrap');
+  const scanBtnEl = document.getElementById(mode === 'withdraw' ? 'w-scan-btn' : 'r-scan-btn');
+  if (scanners[mode]) {
+    scanners[mode].stop().catch(() => {}).finally(() => {
+      scanners[mode] = null;
+      camWrap.classList.remove('active');
+      scanBtnEl.style.display = '';
+    });
+  }
+}
+
+// ── HANDLE SCAN ───────────────────────────────────────────────
+function handleScan(mode, serial) {
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const arr = mode === 'withdraw' ? wScans : rScans;
+  const isDup = arr.some(s => s.serial === serial);
+  arr.push({ serial, time: timeStr, dup: isDup });
+
+  // bump animation
+  const numEl = document.getElementById(mode === 'withdraw' ? 'w-count' : 'r-count');
+  numEl.textContent = arr.length;
+  numEl.classList.add('bump');
+  setTimeout(() => numEl.classList.remove('bump'), 150);
+
+  // vibrate on mobile
+  if (navigator.vibrate) navigator.vibrate(isDup ? [80,40,80] : 60);
+
+  showToast(isDup ? '⚠ Serial ซ้ำ: ' + serial : '✓ ' + serial, isDup ? 'red' : 'green');
+
+  if (mode === 'withdraw') updateWithdrawUI();
+  else updateReceiveUI();
+}
+
+// ── UI UPDATE ─────────────────────────────────────────────────
+function updateWithdrawUI() {
+  const count = wScans.length;
+  document.getElementById('w-btn-count').textContent = count;
+  document.getElementById('w-confirm').disabled = count === 0;
+
+  const wrap = document.getElementById('w-list-wrap');
+  wrap.style.display = count > 0 ? 'block' : 'none';
+  document.getElementById('w-list').innerHTML = wScans.slice().reverse().map(s =>
+    `<div class="scanned-item">
+      <span class="sn">${s.serial}${s.dup ? '<span class="dup-tag">ซ้ำ</span>' : ''}</span>
+      <span class="st">${s.time}</span>
+    </div>`).join('');
+
+  const dups = wScans.filter(s => s.dup);
+  const dupEl = document.getElementById('w-dup');
+  if (dups.length) {
+    dupEl.style.display = 'flex';
+    document.getElementById('w-dup-msg').textContent = `พบ ${dups.length} serial ซ้ำ — ตรวจสอบก่อนยืนยัน`;
+  } else { dupEl.style.display = 'none'; }
+}
+
+function updateReceiveUI() {
+  const count = rScans.length;
+  document.getElementById('r-btn-count').textContent = count;
+  document.getElementById('r-confirm').disabled = count === 0;
+
+  const wrap = document.getElementById('r-list-wrap');
+  wrap.style.display = count > 0 ? 'block' : 'none';
+  document.getElementById('r-list').innerHTML = rScans.slice().reverse().map(s =>
+    `<div class="scanned-item">
+      <span class="sn">${s.serial}${s.dup ? '<span class="dup-tag">ซ้ำ</span>' : ''}</span>
+      <span class="st">${s.time}</span>
+    </div>`).join('');
+
+  const price = parseFloat(document.getElementById('r-price').value) || 0;
+  const stats = document.getElementById('r-stats');
+  stats.style.display = count > 0 ? 'grid' : 'none';
+  document.getElementById('r-stat-qty').textContent = count;
+  document.getElementById('r-stat-total').textContent = '฿' + (count * price).toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function updateReceiveStats() { updateReceiveUI(); }
+
+// ── CONFIRM MODAL ─────────────────────────────────────────────
+function openConfirm(mode) {
+  const isW = mode === 'withdraw';
+  const arr = isW ? wScans : rScans;
+
+  if (isW) {
+    const dept = document.getElementById('w-dept').value.trim();
+    const person = document.getElementById('w-person').value.trim();
+    const product = document.getElementById('w-product').value;
+    if (!dept || !person || !product) { showToast('กรุณากรอกข้อมูลให้ครบ', 'red'); return; }
+  } else {
+    const product = document.getElementById('r-product').value;
+    const supplier = document.getElementById('r-supplier').value.trim();
+    if (!product || !supplier) { showToast('กรุณากรอกข้อมูลให้ครบ', 'red'); return; }
+  }
+
+  pendingMode = mode;
+  const title = isW ? 'ยืนยันการเบิกออก' : 'ยืนยันการนำเข้า';
+  document.getElementById('modal-title').textContent = title;
+
+  let rows = '';
+  if (isW) {
+    const product = document.getElementById('w-product').value;
+    const dept = document.getElementById('w-dept').value.trim();
+    const person = document.getElementById('w-person').value.trim();
+    const purpose = document.getElementById('w-purpose').value.trim();
+    rows = `
+      <div class="modal-row"><span>สินค้า</span><strong>${product} — ${PRODUCTS[product]||''}</strong></div>
+      <div class="modal-row"><span>แผนก</span><strong>${dept}</strong></div>
+      <div class="modal-row"><span>ผู้เบิก</span><strong>${person}</strong></div>
+      <div class="modal-row"><span>จุดประสงค์</span><strong>${purpose||'—'}</strong></div>
+      <div class="modal-row"><span>จำนวน</span><strong style="color:var(--green);font-size:18px">${arr.length} ชิ้น</strong></div>
+    `;
+  } else {
+    const product = document.getElementById('r-product').value;
+    const supplier = document.getElementById('r-supplier').value.trim();
+    const price = parseFloat(document.getElementById('r-price').value) || 0;
+    rows = `
+      <div class="modal-row"><span>สินค้า</span><strong>${product} — ${PRODUCTS[product]||''}</strong></div>
+      <div class="modal-row"><span>ผู้ขาย</span><strong>${supplier}</strong></div>
+      <div class="modal-row"><span>ราคา/หน่วย</span><strong>฿${price.toLocaleString('th-TH')}</strong></div>
+      <div class="modal-row"><span>จำนวน</span><strong style="color:var(--accent);font-size:18px">${arr.length} ชิ้น</strong></div>
+      <div class="modal-row"><span>มูลค่ารวม</span><strong style="color:var(--green)">฿${(arr.length*price).toLocaleString('th-TH',{minimumFractionDigits:2})}</strong></div>
+    `;
+  }
+  document.getElementById('modal-body').innerHTML = rows;
+  const btn = document.getElementById('modal-confirm-btn');
+  btn.className = isW ? 'btn btn-green' : 'btn btn-primary';
+  btn.innerHTML = isW
+    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> ยืนยันเบิกออก'
+    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> ยืนยันนำเข้า';
+
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-bg').classList.remove('open');
+  pendingMode = null;
+}
+
+async function doConfirm() {
+  closeModal();
+  if (!pendingMode) return;
+  if (pendingMode === 'withdraw') await sendWithdraw();
+  else await sendReceive();
+}
+
+// ── SEND TO SHEETS ────────────────────────────────────────────
+async function sendWithdraw() {
+  const product = document.getElementById('w-product').value;
+  const dept = document.getElementById('w-dept').value.trim();
+  const person = document.getElementById('w-person').value.trim();
+  const purpose = document.getElementById('w-purpose').value.trim();
+  const now = new Date().toLocaleString('th-TH');
+  const productName = PRODUCTS[product] || product;
+
+  const rows = wScans.map(s => [now, product, productName, s.serial, dept, person, purpose]);
+  addHistory({ type:'withdraw', product, name: productName, qty: wScans.length, dept, person, time: now });
+
+  const url = localStorage.getItem('gasUrl');
+  if (!url) { showToast('บันทึกในเครื่องแล้ว (ยังไม่ได้ตั้งค่า Sheets)', ''); resetMode('withdraw'); return; }
+
+  showToast('กำลังส่งข้อมูล…', '');
+  try {
+    await fetch(url, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify({type:'withdraw', rows}) });
+    showToast(`บันทึกสำเร็จ! ${wScans.length} ชิ้น`, 'green');
+    resetMode('withdraw');
+  } catch(e) {
+    showToast('ส่งข้อมูลล้มเหลว: ' + e.message, 'red');
+  }
+}
+
+async function sendReceive() {
+  const product = document.getElementById('r-product').value;
+  const supplier = document.getElementById('r-supplier').value.trim();
+  const price = parseFloat(document.getElementById('r-price').value) || 0;
+  const now = new Date().toLocaleString('th-TH');
+  const productName = PRODUCTS[product] || product;
+
+  const rows = rScans.map(s => [now, product, productName, s.serial, supplier, price, price]);
+  addHistory({ type:'receive', product, name: productName, qty: rScans.length, supplier, time: now });
+
+  const url = localStorage.getItem('gasUrl');
+  if (!url) { showToast('บันทึกในเครื่องแล้ว (ยังไม่ได้ตั้งค่า Sheets)', ''); resetMode('receive'); return; }
+
+  showToast('กำลังส่งข้อมูล…', '');
+  try {
+    await fetch(url, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify({type:'receive', rows}) });
+    showToast(`บันทึกสำเร็จ! ${rScans.length} ชิ้น`, 'green');
+    resetMode('receive');
+  } catch(e) {
+    showToast('ส่งข้อมูลล้มเหลว: ' + e.message, 'red');
+  }
+}
+
+// ── RESET ─────────────────────────────────────────────────────
+function resetMode(mode) {
+  stopCamera(mode);
+  if (mode === 'withdraw') {
+    wScans = [];
+    document.getElementById('w-count').textContent = '0';
+    document.getElementById('w-btn-count').textContent = '0';
+    document.getElementById('w-confirm').disabled = true;
+    document.getElementById('w-list-wrap').style.display = 'none';
+    document.getElementById('w-dup').style.display = 'none';
+    document.getElementById('w-list').innerHTML = '';
+    document.getElementById('w-result').innerHTML = '';
+  } else {
+    rScans = [];
+    document.getElementById('r-count').textContent = '0';
+    document.getElementById('r-btn-count').textContent = '0';
+    document.getElementById('r-confirm').disabled = true;
+    document.getElementById('r-list-wrap').style.display = 'none';
+    document.getElementById('r-stats').style.display = 'none';
+    document.getElementById('r-list').innerHTML = '';
+    document.getElementById('r-result').innerHTML = '';
+  }
+}
+
+// ── HISTORY ───────────────────────────────────────────────────
+function addHistory(item) {
+  history_data.unshift(item);
+  if (history_data.length > 50) history_data = history_data.slice(0, 50);
+  localStorage.setItem('stockHistory', JSON.stringify(history_data));
+}
+
+function renderHistory() {
+  const el = document.getElementById('history-list');
+  if (!history_data.length) {
+    el.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>ยังไม่มีประวัติ</div>';
+    return;
+  }
+  el.innerHTML = history_data.map(h => `
+    <div class="history-item">
+      <div class="hi-top">
+        <span class="hi-badge ${h.type==='receive'?'badge-recv':'badge-with'}">${h.type==='receive'?'รับเข้า':'เบิกออก'}</span>
+        <span class="hi-qty">${h.qty} ชิ้น</span>
+      </div>
+      <div class="hi-name">${h.name}</div>
+      <div class="hi-meta">${h.type==='receive' ? 'ผู้ขาย: '+h.supplier : 'แผนก: '+h.dept+' · '+h.person} · ${h.time}</div>
+    </div>`).join('');
+}
+
+// ── SETUP ─────────────────────────────────────────────────────
+function saveUrl() {
+  const url = document.getElementById('gas-url').value.trim();
+  localStorage.setItem('gasUrl', url);
+  const dot = document.getElementById('conn-dot');
+  const lbl = document.getElementById('conn-label');
+  if (url) {
+    dot.classList.add('connected');
+    lbl.textContent = 'เชื่อมต่อ Google Sheets';
+  } else {
+    dot.classList.remove('connected');
+    lbl.textContent = 'ยังไม่ได้ตั้งค่า Google Sheets';
+  }
+}
+
+function testConn() {
+  const url = document.getElementById('gas-url').value.trim();
+  const el = document.getElementById('test-result');
+  if (!url) { el.innerHTML = '<div class="alert alert-warn" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/></svg>กรุณากรอก URL ก่อน</div>'; return; }
+  el.innerHTML = '<div class="alert alert-info" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/></svg>กำลังทดสอบ...</div>';
+  fetch(url, { mode:'no-cors' })
+    .then(() => { el.innerHTML = '<div class="alert alert-success" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg>เชื่อมต่อได้ปกติ พร้อมรับข้อมูล</div>'; })
+    .catch(e => { el.innerHTML = `<div class="alert alert-danger" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>เชื่อมต่อไม่ได้: ${e.message}</div>`; });
+}
+
+const GAS_CODE = `// Stock Management — Google Apps Script
+// วิธีใช้: วางใน Extensions > Apps Script > Save > Deploy > Web App
+
+function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetName = data.type === 'receive' ? 'รับเข้า' : 'เบิกออก';
+    let sheet = ss.getSheetByName(sheetName);
+
+    if (!sheet) {
+      sheet = ss.insertSheet(sheetName);
+      if (data.type === 'receive') {
+        sheet.appendRow(['วันที่/เวลา','รหัสสินค้า','ชื่อสินค้า','Serial Number','ผู้ขาย','ราคา/หน่วย (บาท)','มูลค่า (บาท)']);
+      } else {
+        sheet.appendRow(['วันที่/เวลา','รหัสสินค้า','ชื่อสินค้า','Serial Number','แผนก','ชื่อผู้เบิก','จุดประสงค์']);
+      }
+      sheet.setFrozenRows(1);
+    }
+
+    data.rows.forEach(row => sheet.appendRow(row));
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'ok', inserted: data.rows.length }))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: 'ok', message: 'Stock API ready' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+function copyCode() {
+  navigator.clipboard.writeText(GAS_CODE).catch(() => {
+    const t = document.createElement('textarea');
+    t.value = GAS_CODE; document.body.appendChild(t);
+    t.select(); document.execCommand('copy'); document.body.removeChild(t);
+  }).finally(() => {
+    const el = document.getElementById('copy-ok');
+    el.style.display = 'flex';
+    setTimeout(() => el.style.display = 'none', 3000);
+  });
+}
+
+// ── TOAST ─────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
